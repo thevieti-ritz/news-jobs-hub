@@ -304,8 +304,19 @@ LOGO = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" width="36" 
         '<circle cx="24" cy="20" r="8" stroke="#ffc247"/></g></svg>')
 
 
+# News sections shown in the menu, each with its own page
+SECTIONS = [("world", "World"), ("business", "Business"), ("sport", "Sport"),
+            ("entertainment", "Culture & Entertainment"), ("science", "Science"), ("africa", "Africa")]
+MENU = []                   # filled at build time with the sections that have stories
+
+
+def has_tag(n, key):
+    return key == n["topic"] or key in n.get("tags", []) or (key == "africa" and n["africa"])
+
+
 def page(path, title, content, description="International news and jobs, updated daily.", script=False):
     canonical = SITE_URL + "/" + path.replace("index.html", "")
+    menu = "".join(f'<a href="/news/{k}/">{esc(v)}</a>' for k, v in MENU)
     doc = f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -317,8 +328,10 @@ def page(path, title, content, description="International news and jobs, updated
 <link rel="canonical" href="{esc(canonical)}">
 <link rel="icon" href="data:image/svg+xml,{urllib.parse.quote(LOGO)}">
 <link rel="stylesheet" href="/style.css"></head><body>
+<div class="topbar"><div class="wrap"><span>{NOW.strftime("%A, %d %B %Y")}</span><a href="/about/">About</a></div></div>
 <header><div class="wrap"><a class="logo" href="/">{LOGO}<span>{esc(SITE_NAME)}</span></a>
-<nav><a href="/news/">News</a><a href="/jobs/">Jobs</a><a href="/about/">About</a></nav></div></header>
+<span class="slogan">International news and jobs</span></div></header>
+<nav class="menu" aria-label="Sections"><div class="wrap"><a href="/">Home</a><a href="/news/">All news</a>{menu}<a href="/jobs/">Jobs</a></div></nav>
 <main class="wrap">{content}</main>
 <footer><div class="wrap">News and job listings belong to the credited sources. <a href="/about/">Sources and removal requests</a></div></footer>
 {'<script src="/search.js"></script>' if script else ''}
@@ -357,23 +370,53 @@ def listing(path, title, cards, filters):
         f'<div class="grid">{"".join(cards)}</div>', script=True)
 
 
-def section(title, link, label, cards):
-    return (f'<div class="section"><h2>{title}</h2><a href="{link}">{label} →</a></div>'
-            f'<div class="grid">{cards or "<p>New items will appear after the next update.</p>"}</div>')
+def story(n, css, summary=False):
+    return (f'<div class="{css}"><span class="kicker">{esc(kicker(n))}</span>'
+            f'<h3><a href="/news/{n["id"]}.html">{esc(n["title"])}</a></h3>'
+            + (f'<p>{esc(n["summary"])}</p>' if summary else "")
+            + f'<div class="meta">{esc(n["source"])} · {day(n["date"])}</div></div>')
+
+
+def kicker(n):
+    for key, label in SECTIONS[1:5]:          # a specific topic first, otherwise World
+        if has_tag(n, key):
+            return label
+    return "World"
+
+
+def heading(title, link):
+    return f'<div class="section"><h2>{esc(title)}</h2><a href="{link}">More →</a></div>'
+
+
+def front_page(news, jobs):
+    out = '<h1 class="hidden-title">International news and jobs</h1>'
+    if news:
+        out += ('<div class="front"><div>' + story(news[0], "lead", True)
+                + "".join(story(n, "second under", True) for n in news[4:6]) + "</div><div>"
+                + "".join(story(n, "second", True) for n in news[1:4]) + "</div>"
+                '<aside><h2>Latest headlines</h2>' + "".join(story(n, "headline") for n in news[6:12])
+                + "</aside></div>")
+    shown = {n["id"] for n in news[:12]}
+    for key, label in MENU:
+        # prefer stories not already at the top of the page
+        picks = sorted((n for n in news if has_tag(n, key)), key=lambda n: n["id"] in shown)[:4]
+        shown.update(n["id"] for n in picks)
+        out += heading(label, f"/news/{key}/") + '<div class="row">' + "".join(
+            story(n, "tile", True) for n in picks) + "</div>"
+    out += heading("Latest jobs", "/jobs/") + '<div class="grid">' + (
+        "".join(map(job_card, jobs[:8])) or "<p>Jobs will appear after the next update.</p>") + "</div>"
+    return out
 
 
 def build(news, jobs):
     shutil.rmtree(OUT, ignore_errors=True)
     shutil.copytree(ROOT / "static", OUT)
     news = balance(news)
-    hero = ('<section class="hero"><h1>International news and jobs</h1>'
-            "<p>Stories from around the world and job openings, each linked to its source.</p>"
-            '<div><a class="button" href="/news/">Read the news</a> '
-            '<a class="button alt" href="/jobs/">Find a job</a></div></section>')
-    lead = news_card(news[0]).replace('class="card"', 'class="card lead"', 1) if news else ""
-    urls = [page("index.html", f"{SITE_NAME}: International News and Jobs",
-        hero + section("Latest news", "/news/", "All news", lead + "".join(map(news_card, news[1:7])))
-        + section("Latest jobs", "/jobs/", "All jobs", "".join(map(job_card, jobs[:6]))))]
+    MENU[:] = [(k, v) for k, v in SECTIONS if any(has_tag(n, k) for n in news)]
+    urls = [page("index.html", f"{SITE_NAME}: International News and Jobs", front_page(news, jobs))]
+    for key, label in MENU:
+        urls.append(listing(f"news/{key}/index.html", label,
+                            [news_card(n) for n in news if has_tag(n, key)], [("all", "All")]))
     urls.append(listing("news/index.html", "News", list(map(news_card, news)),
         [("all", "All"), ("world", "World"), ("business", "Business"), ("sport", "Sport"),
          ("entertainment", "Culture & Entertainment"), ("science", "Science"), ("development", "Development"), ("africa", "Africa")]))
