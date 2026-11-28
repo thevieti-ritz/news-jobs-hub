@@ -26,7 +26,7 @@ NEWS_SOURCES = [
     {"name": "NASA", "feed": "https://www.nasa.gov/news-release/feed/", "full": True,
      "licence": "NASA media usage guidelines",
      "licence_url": "https://www.nasa.gov/nasa-brand-center/images-and-media/", "topic": "science"},
-    {"name": "SciDev.Net", "feed": "https://www.scidev.net/global/feed/", "full": False,
+    {"name": "SciDev.Net", "feed": "https://www.scidev.net/global/global_rss.xml", "full": False,
      "licence": "Creative Commons Attribution 2.0",
      "licence_url": "https://creativecommons.org/licenses/by/2.0/", "topic": "development"},
 ]
@@ -143,6 +143,11 @@ def in_africa(words):
 
 
 # ---------- news ----------
+def is_apod(title):
+    # Astronomy Picture of the Day: mostly menu text, and often other people's photos
+    return title.startswith("APOD")
+
+
 def read_feed(src, raw):
     ns = {"content": "http://purl.org/rss/1.0/modules/content/",
           "dc": "http://purl.org/dc/elements/1.1/"}
@@ -151,7 +156,7 @@ def read_feed(src, raw):
         url = safe_url(it.findtext("link"))
         title = plain(it.findtext("title"), 200)
         cats = [c.text for c in it.findall("category") if c.text]
-        if not url or not title or "Announcements" in cats:
+        if not url or not title or "Announcements" in cats or is_apod(title):
             continue
         body = it.findtext("content:encoded", "", ns)
         summary = it.findtext("description", "")
@@ -251,6 +256,7 @@ def merge(file, new, days, maximum):
 
 
 def balance(news):
+    news = [n for n in news if not is_apod(n["title"])]
     world = [n for n in news if not n["africa"]]
     allowed = max(3, int(len(world) * AFRICA_NEWS_SHARE / (1 - AFRICA_NEWS_SHARE)))
     chosen = world + [n for n in news if n["africa"]][:allowed]
