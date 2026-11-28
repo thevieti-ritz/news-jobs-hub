@@ -21,7 +21,7 @@ jobs:
     runs-on: ubuntu-latest
     environment:
       name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
+      url: https://link-uphub.dailynewsug.online
     steps:
       - uses: actions/checkout@v4
 
@@ -47,5 +47,34 @@ jobs:
         with:
           path: _site
 
+      # GitHub sometimes cannot find the uploaded pages straight away,
+      # so wait and try again (up to 4 attempts in total)
       - id: deploy
+        uses: actions/deploy-pages@v4
+        continue-on-error: true
+
+      - name: Wait before attempt 2
+        if: steps.deploy.outcome == 'failure'
+        run: sleep 10
+
+      - id: deploy2
+        if: steps.deploy.outcome == 'failure'
+        uses: actions/deploy-pages@v4
+        continue-on-error: true
+
+      - name: Wait before attempt 3
+        if: steps.deploy2.outcome == 'failure'
+        run: sleep 30
+
+      - id: deploy3
+        if: steps.deploy2.outcome == 'failure'
+        uses: actions/deploy-pages@v4
+        continue-on-error: true
+
+      - name: Wait before attempt 4
+        if: steps.deploy3.outcome == 'failure'
+        run: sleep 60
+
+      - id: deploy4
+        if: steps.deploy3.outcome == 'failure'
         uses: actions/deploy-pages@v4
