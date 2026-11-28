@@ -1,5 +1,5 @@
 """Collects news and jobs from sources that permit reuse, then builds the website.
-Runs automatically on GitHub every 6 hours. Uses only standard Python."""
+Runs automatically on GitHub every hour (jobs are checked every 6 hours). Uses only standard Python."""
 
 import hashlib, html, json, os, re, shutil, sys, urllib.parse, urllib.request
 import xml.etree.ElementTree as ET
@@ -15,6 +15,7 @@ CONTACT_EMAIL = ""          # shown on the About page when filled in
 NEWS_DAYS = 30              # how long a story stays on the site
 TOPIC_DAYS = 120            # business, sport and entertainment stories are rarer, so keep them longer
 JOB_DAYS = 30
+JOB_HOURS = 6               # job sites ask not to be checked too often
 MAX_NEWS = 400
 MAX_JOBS = 800
 AFRICA_NEWS_SHARE = 0.2     # at most 1 in 5 stories is about Africa
@@ -271,6 +272,15 @@ def merge(file, new, days, maximum, topic_days=0):
     return kept
 
 
+def jobs_due():
+    """True when the job sites were last checked at least JOB_HOURS ago."""
+    try:
+        last = datetime.fromisoformat((ROOT / "data" / "jobs_checked.txt").read_text().strip())
+    except (OSError, ValueError):
+        return True
+    return NOW - last >= timedelta(hours=JOB_HOURS, minutes=-20)
+
+
 def balance(news):
     news = [n for n in news if not is_apod(n["title"])]
     world = [n for n in news if not n["africa"]]
@@ -388,8 +398,13 @@ def build(news, jobs):
 def main():
     news, jobs, ok = [], [], 0
     tasks = [(s["name"], news, lambda s=s: read_feed(s, fetch(s["feed"]))) for s in NEWS_SOURCES]
-    tasks += [("Himalayas", jobs, himalayas), ("Jobicy", jobs, jobicy),
-              ("Remotive", jobs, remotive), ("ReliefWeb", jobs, reliefweb)]
+    if jobs_due():
+        tasks += [("Himalayas", jobs, himalayas), ("Jobicy", jobs, jobicy),
+                  ("Remotive", jobs, remotive), ("ReliefWeb", jobs, reliefweb)]
+        (ROOT / "data").mkdir(exist_ok=True)
+        (ROOT / "data" / "jobs_checked.txt").write_text(NOW.isoformat())
+    else:
+        print("  Jobs: checked recently, keeping the saved listings")
     for name, bucket, run in tasks:
         try:                      # one broken source never stops the others
             found = [x for x in run() if x]
