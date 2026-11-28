@@ -28,7 +28,7 @@ NEWS_SOURCES = [
     {"name": "NASA", "feed": "https://www.nasa.gov/news-release/feed/", "full": True,
      "licence": "NASA media usage guidelines",
      "licence_url": "https://www.nasa.gov/nasa-brand-center/images-and-media/", "topic": "science"},
-    {"name": "SciDev.Net", "feed": "https://www.scidev.net/global/global_rss.xml", "full": False,
+    {"name": "SciDev.Net", "feed": "https://www.scidev.net/global/global_rss.xml", "full": True, "min_length": 1500,
      "licence": "Creative Commons Attribution 2.0",
      "licence_url": "https://creativecommons.org/licenses/by/2.0/", "topic": "development"},
 ]
@@ -177,6 +177,8 @@ def read_feed(src, raw):
                              r"partnership (agreement|with)|with permission from",
                              plain(body, 10**6), re.I)
         full = clean(body) if src["full"] and body and not borrowed else ""
+        if full and len(plain(full, 10**6)) < src.get("min_length", 0):
+            full = ""             # only an extract was supplied, not the whole article
         tags = {TOPIC_TAGS[c.lower()] for c in cats if c.lower() in TOPIC_TAGS}
         if src.get("tag"):
             tags.add(src["tag"])
@@ -282,7 +284,8 @@ def jobs_due():
 
 
 def balance(news):
-    news = [n for n in news if not is_apod(n["title"])]
+    # Only stories we can show in full on this website
+    news = [n for n in news if n["body"] and not is_apod(n["title"])]
     world = [n for n in news if not n["africa"]]
     allowed = max(3, int(len(world) * AFRICA_NEWS_SHARE / (1 - AFRICA_NEWS_SHARE)))
     chosen = world + [n for n in news if n["africa"]][:allowed]
@@ -292,6 +295,13 @@ def balance(news):
 # ---------- pages ----------
 def day(iso):
     return datetime.fromisoformat(iso).strftime("%d %b %Y")
+
+
+# Original logo: two linked rings on a blue square
+LOGO = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" width="36" height="36" aria-hidden="true">'
+        '<rect width="40" height="40" rx="10" fill="#0b5cad"/>'
+        '<g fill="none" stroke-width="4"><circle cx="16" cy="20" r="8" stroke="#fff"/>'
+        '<circle cx="24" cy="20" r="8" stroke="#ffc247"/></g></svg>')
 
 
 def page(path, title, content, description="International news and jobs, updated daily.", script=False):
@@ -305,8 +315,9 @@ def page(path, title, content, description="International news and jobs, updated
 <meta property="og:description" content="{esc(description)}">
 <meta property="og:url" content="{esc(canonical)}">
 <link rel="canonical" href="{esc(canonical)}">
+<link rel="icon" href="data:image/svg+xml,{urllib.parse.quote(LOGO)}">
 <link rel="stylesheet" href="/style.css"></head><body>
-<header><div class="wrap"><a class="logo" href="/">{esc(SITE_NAME)}</a>
+<header><div class="wrap"><a class="logo" href="/">{LOGO}<span>{esc(SITE_NAME)}</span></a>
 <nav><a href="/news/">News</a><a href="/jobs/">Jobs</a><a href="/about/">About</a></nav></div></header>
 <main class="wrap">{content}</main>
 <footer><div class="wrap">News and job listings belong to the credited sources. <a href="/about/">Sources and removal requests</a></div></footer>
@@ -334,6 +345,9 @@ def job_card(j):
 
 
 def listing(path, title, cards, filters):
+    used = set(re.findall(r'data-tags="([^"]*)"', "".join(cards)))
+    used = {t for group in used for t in group.split()}
+    filters = [(k, v) for k, v in filters if k == "all" or k in used]
     buttons = "".join(f'<button type="button" data-f="{k}"{" class=on" if k == "all" else ""}>{v}</button>'
                       for k, v in filters)
     empty = "" if cards else "<p>New items will appear after the next update.</p>"
@@ -343,15 +357,23 @@ def listing(path, title, cards, filters):
         f'<div class="grid">{"".join(cards)}</div>', script=True)
 
 
+def section(title, link, label, cards):
+    return (f'<div class="section"><h2>{title}</h2><a href="{link}">{label} →</a></div>'
+            f'<div class="grid">{cards or "<p>New items will appear after the next update.</p>"}</div>')
+
+
 def build(news, jobs):
     shutil.rmtree(OUT, ignore_errors=True)
     shutil.copytree(ROOT / "static", OUT)
     news = balance(news)
+    hero = ('<section class="hero"><h1>International news and jobs</h1>'
+            "<p>Stories from around the world and job openings, each linked to its source.</p>"
+            '<div><a class="button" href="/news/">Read the news</a> '
+            '<a class="button alt" href="/jobs/">Find a job</a></div></section>')
+    lead = news_card(news[0]).replace('class="card"', 'class="card lead"', 1) if news else ""
     urls = [page("index.html", f"{SITE_NAME}: International News and Jobs",
-        "<h1>International news and jobs</h1><h2>Latest news</h2>"
-        f'<div class="grid">{"".join(map(news_card, news[:9]))}</div><p><a href="/news/">All news →</a></p>'
-        "<h2>Latest jobs</h2>"
-        f'<div class="grid">{"".join(map(job_card, jobs[:9]))}</div><p><a href="/jobs/">All jobs →</a></p>')]
+        hero + section("Latest news", "/news/", "All news", lead + "".join(map(news_card, news[1:7])))
+        + section("Latest jobs", "/jobs/", "All jobs", "".join(map(job_card, jobs[:6]))))]
     urls.append(listing("news/index.html", "News", list(map(news_card, news)),
         [("all", "All"), ("world", "World"), ("business", "Business"), ("sport", "Sport"),
          ("entertainment", "Culture & Entertainment"), ("science", "Science"), ("development", "Development"), ("africa", "Africa")]))
