@@ -13,6 +13,7 @@ SITE_NAME = "LinkUp Hub"
 SITE_URL = "https://link-uphub.dailynewsug.online"
 CONTACT_EMAIL = ""          # shown on the About page when filled in
 NEWS_DAYS = 30              # how long a story stays on the site
+TOPIC_DAYS = 120            # business, sport and entertainment stories are rarer, so keep them longer
 JOB_DAYS = 30
 MAX_NEWS = 400
 MAX_JOBS = 800
@@ -30,6 +31,16 @@ NEWS_SOURCES = [
      "licence": "Creative Commons Attribution 2.0",
      "licence_url": "https://creativecommons.org/licenses/by/2.0/", "topic": "development"},
 ]
+
+# Global Voices topic pages: same licence as the main feed
+for _slug, _tag in [("sport", "sport"), ("economics-business", "business"), ("arts-culture", "entertainment"),
+                    ("film", "entertainment"), ("music", "entertainment")]:
+    NEWS_SOURCES.append({**NEWS_SOURCES[0], "tag": _tag,
+                         "feed": f"https://globalvoices.org/-/topics/{_slug}/feed/"})
+
+# Story categories that put a story under a filter button
+TOPIC_TAGS = {"sport": "sport", "economics & business": "business", "arts & culture": "entertainment",
+              "film": "entertainment", "music": "entertainment"}
 
 AFRICA = ["sub-saharan africa", "africa", "algeria", "angola", "benin", "botswana", "burkina faso",
     "burundi", "cameroon", "cape verde", "central african republic", "chad", "comoros", "congo",
@@ -165,7 +176,11 @@ def read_feed(src, raw):
                              r"partnership (agreement|with)|with permission from",
                              plain(body, 10**6), re.I)
         full = clean(body) if src["full"] and body and not borrowed else ""
+        tags = {TOPIC_TAGS[c.lower()] for c in cats if c.lower() in TOPIC_TAGS}
+        if src.get("tag"):
+            tags.add(src["tag"])
         items.append({
+            "tags": sorted(tags),
             "id": make_id(url), "url": url, "title": title,
             "author": plain(it.findtext("dc:creator", "", ns), 80),
             "date": parse_date(it.findtext("pubDate")),
@@ -242,13 +257,14 @@ def reliefweb():
 
 
 # ---------- storage ----------
-def merge(file, new, days, maximum):
+def merge(file, new, days, maximum, topic_days=0):
     path = ROOT / "data" / file
     old = json.loads(path.read_text("utf-8")) if path.exists() else []
     items = {i["id"]: i for i in old}
     items.update({i["id"]: i for i in new if i})
     cutoff = (NOW - timedelta(days=days)).isoformat()
-    kept = sorted((i for i in items.values() if i["date"] >= cutoff),
+    topic_cutoff = (NOW - timedelta(days=max(days, topic_days))).isoformat()
+    kept = sorted((i for i in items.values() if i["date"] >= (topic_cutoff if i.get("tags") else cutoff)),
                   key=lambda i: i["date"], reverse=True)[:maximum]
     path.parent.mkdir(exist_ok=True)
     path.write_text(json.dumps(kept, ensure_ascii=False, indent=1), "utf-8")
@@ -293,7 +309,7 @@ def page(path, title, content, description="International news and jobs, updated
 
 
 def news_card(n):
-    tags = n["topic"] + (" africa" if n["africa"] else "")
+    tags = " ".join([n["topic"], *n.get("tags", [])]) + (" africa" if n["africa"] else "")
     return (f'<div class="card" data-tags="{esc(tags)}"><h3><a href="/news/{n["id"]}.html">{esc(n["title"])}</a></h3>'
             f'<div class="meta">{esc(n["source"])} · {day(n["date"])}</div><p>{esc(n["summary"])}</p></div>')
 
@@ -327,7 +343,8 @@ def build(news, jobs):
         "<h2>Latest jobs</h2>"
         f'<div class="grid">{"".join(map(job_card, jobs[:9]))}</div><p><a href="/jobs/">All jobs →</a></p>')]
     urls.append(listing("news/index.html", "News", list(map(news_card, news)),
-        [("all", "All"), ("world", "World"), ("science", "Science"), ("development", "Development"), ("africa", "Africa")]))
+        [("all", "All"), ("world", "World"), ("business", "Business"), ("sport", "Sport"),
+         ("entertainment", "Culture & Entertainment"), ("science", "Science"), ("development", "Development"), ("africa", "Africa")]))
     urls.append(listing("jobs/index.html", "Jobs", list(map(job_card, jobs)),
         [("all", "All"), ("international", "International"), ("africa", "Africa")]))
 
@@ -354,7 +371,7 @@ def build(news, jobs):
         f'<div class="page"><h1>About {esc(SITE_NAME)}</h1><p>We collect international news and job listings '
         "automatically from publishers that permit reuse. Every item credits and links to its source.</p>"
         "<h2>News sources</h2><ul>" + "".join(
-            f'<li>{esc(s["name"])}: <a href="{esc(s["licence_url"])}">{esc(s["licence"])}</a></li>' for s in NEWS_SOURCES)
+            f'<li>{esc(s["name"])}: <a href="{esc(s["licence_url"])}">{esc(s["licence"])}</a></li>' for s in {x["name"]: x for x in NEWS_SOURCES}.values())
         + '</ul><h2>Job sources</h2><ul><li><a href="https://himalayas.app">Himalayas</a></li>'
         '<li><a href="https://jobicy.com">Jobicy</a></li><li><a href="https://remotive.com">Remotive</a></li>'
         '<li><a href="https://reliefweb.int">ReliefWeb</a></li></ul><h2>Job safety</h2><p>Apply on the source website. '
@@ -381,7 +398,7 @@ def main():
             print(f"  {name}: {len(found)} items")
         except Exception as e:
             print(f"::warning::{name} failed: {e}")
-    news = merge("news.json", news, NEWS_DAYS, MAX_NEWS)
+    news = merge("news.json", news, NEWS_DAYS, MAX_NEWS, TOPIC_DAYS)
     jobs = merge("jobs.json", jobs, JOB_DAYS, MAX_JOBS)
     shown = build(news, jobs)
     print(f"Built site: {shown} news stories, {len(jobs)} jobs")
