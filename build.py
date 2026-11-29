@@ -320,6 +320,7 @@ def page(path, title, content, description="International news and jobs, updated
     doc = f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="6a97888e-site-verification" content="b19eab16def9aa8c73bf371f25054dbd">
 <title>{esc(title)}</title>
 <meta name="description" content="{esc(description)}">
 <meta property="og:title" content="{esc(title)}">
