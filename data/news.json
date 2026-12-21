@@ -318,6 +318,21 @@
  },
  {
   "tags": [],
+  "id": "59619be048b3",
+  "url": "https://www.scidev.net/global/news/2026-in-review-ebola-surges-as-cop31-falls-short/",
+  "title": "2026 in review: Ebola surges as COP31 falls short",
+  "author": "Titilope Fadare",
+  "date": "2026-12-18T12:46:00+00:00",
+  "summary": "A rare Ebola strain tested Africa's health systems as climate talks stalled and aid cuts bit deeper.",
+  "body": "",
+  "source": "SciDev.Net",
+  "licence": "Creative Commons Attribution 2.0",
+  "licence_url": "https://creativecommons.org/licenses/by/2.0/",
+  "topic": "development",
+  "africa": false
+ },
+ {
+  "tags": [],
   "id": "7ac3820801da",
   "url": "https://science.nasa.gov/blog/perseverance-update-the-martian-graffiti-artist/",
   "title": "Perseverance Update: The Martian Graffiti Artist",
@@ -437,6 +452,21 @@
   "africa": false
  },
  {
+  "tags": [],
+  "id": "71a5e3ac9f16",
+  "url": "https://www.scidev.net/global/news/ebola-fears-drive-drc-patients-away-from-hospitals/",
+  "title": "Ebola fears drive DRC patients away from hospitals",
+  "author": "Moise Aganze",
+  "date": "2026-12-17T12:34:55+00:00",
+  "summary": "As Ebola continues to spread at pace in the Democratic Republic of Congo, medics report an absence of patients in their hospitals.",
+  "body": "",
+  "source": "SciDev.Net",
+  "licence": "Creative Commons Attribution 2.0",
+  "licence_url": "https://creativecommons.org/licenses/by/2.0/",
+  "topic": "development",
+  "africa": false
+ },
+ {
   "tags": [
    "entertainment",
    "sport"
@@ -468,6 +498,21 @@
   "licence_url": "https://www.nasa.gov/nasa-brand-center/images-and-media/",
   "topic": "science",
   "africa": false
+ },
+ {
+  "tags": [],
+  "id": "5cc83b30abe6",
+  "url": "https://www.scidev.net/global/story-of-impact/scidev-net-podcast-sparks-regional-interest-in-libyas-pasture-restoration/",
+  "title": "SciDev.Net podcast sparks regional interest in Libya’s pasture restoration",
+  "author": "",
+  "date": "2026-12-17T03:20:01+00:00",
+  "summary": "",
+  "body": "",
+  "source": "SciDev.Net",
+  "licence": "Creative Commons Attribution 2.0",
+  "licence_url": "https://creativecommons.org/licenses/by/2.0/",
+  "topic": "development",
+  "africa": true
  },
  {
   "tags": [],
